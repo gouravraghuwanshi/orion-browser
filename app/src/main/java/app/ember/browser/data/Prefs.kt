@@ -1,0 +1,115 @@
+package app.ember.browser.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import app.ember.browser.ui.IslandStyle
+
+/** Search engines: name to (search URL template, suggestion URL template). %s = query. */
+enum class SearchEngine(
+    val label: String, val search: String, val suggest: String,
+    val color: Int, val letter: String, val icon: String,
+) {
+    GOOGLE("Google", "https://www.google.com/search?q=%s", "https://suggestqueries.google.com/complete/search?client=firefox&q=%s",
+        0xFF4285F4.toInt(), "G", "https://www.google.com/favicon.ico"),
+    DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q=%s", "https://duckduckgo.com/ac/?type=list&q=%s",
+        0xFFDE5833.toInt(), "D", "https://duckduckgo.com/favicon.ico"),
+    BRAVE("Brave Search", "https://search.brave.com/search?q=%s", "https://search.brave.com/api/suggest?q=%s",
+        0xFFFB542B.toInt(), "B", "https://brave.com/static-assets/images/brave-favicon.png"),
+    BING("Bing", "https://www.bing.com/search?q=%s", "https://api.bing.com/osjson.aspx?query=%s",
+        0xFF008373.toInt(), "b", "https://www.bing.com/favicon.ico"),
+    STARTPAGE("Startpage", "https://www.startpage.com/do/search?q=%s", "",
+        0xFF6573FF.toInt(), "S", "https://www.startpage.com/favicon.ico"),
+    CUSTOM("Custom", "", "", 0xFF8E8E93.toInt(), "🔍", "");
+}
+
+object Prefs {
+    private lateinit var p: SharedPreferences
+
+    fun init(c: Context) {
+        p = c.getSharedPreferences("ember", Context.MODE_PRIVATE)
+    }
+
+    var searchEngine: SearchEngine
+        get() = runCatching { SearchEngine.valueOf(p.getString("engine", "GOOGLE")!!) }.getOrDefault(SearchEngine.GOOGLE)
+        set(v) = p.edit().putString("engine", v.name).apply()
+
+    /** Custom search URL with %s for the query. */
+    var customSearch: String
+        get() = p.getString("customSearch", "") ?: ""
+        set(v) = p.edit().putString("customSearch", v).apply()
+
+    var islandStyle: IslandStyle
+        get() = runCatching { IslandStyle.valueOf(p.getString("islandStyle", "WHITE")!!) }.getOrDefault(IslandStyle.WHITE)
+        set(v) = p.edit().putString("islandStyle", v.name).apply()
+
+    /** How often each quick action was used, so favourites come first. */
+    fun cmdUses(id: String) = p.getInt("cmd_$id", 0)
+    fun useCmd(id: String) = p.edit().putInt("cmd_$id", cmdUses(id) + 1).apply()
+
+    var accent: Int
+        get() = p.getInt("accent", 0xFF2C2C2E.toInt())
+        set(v) = p.edit().putInt("accent", v).apply()
+
+    var searchSuggestions: Boolean
+        get() = p.getBoolean("suggest", true)
+        set(v) = p.edit().putBoolean("suggest", v).apply()
+
+    var adblockEnabled: Boolean
+        get() = p.getBoolean("adblock", true)
+        set(v) = p.edit().putBoolean("adblock", v).apply()
+
+    var blockThirdPartyCookies: Boolean
+        get() = p.getBoolean("block3pc", true)
+        set(v) = p.edit().putBoolean("block3pc", v).apply()
+
+    /** Home screen widgets that are switched on (all off by default: a clean home). */
+    val WIDGETS = listOf(
+        "sky" to "Clock & sky", "search" to "Search bar", "sites" to "Your sites", "tabs" to "Jump back in",
+        "shield" to "Shield stats", "moon" to "Moon phase", "day" to "Your day", "note" to "Quick note",
+    )
+    fun widgetOn(id: String) = p.getBoolean("w_$id", false)
+    fun setWidget(id: String, on: Boolean) = p.edit().putBoolean("w_$id", on).apply()
+
+    /** Start on the home screen when Orion is opened fresh (tabs are still kept). */
+    var homeOnStart: Boolean
+        get() = p.getBoolean("homeOnStart", true)
+        set(v) = p.edit().putBoolean("homeOnStart", v).apply()
+
+    var restoreTabs: Boolean
+        get() = p.getBoolean("restoreTabs", true)
+        set(v) = p.edit().putBoolean("restoreTabs", v).apply()
+
+    var savedTabs: String
+        get() = p.getString("tabs", "") ?: ""
+        set(v) = p.edit().putString("tabs", v).apply()
+
+    var listsUpdatedAt: Long
+        get() = p.getLong("listsUpdatedAt", 0)
+        set(v) = p.edit().putLong("listsUpdatedAt", v).apply()
+
+    var totalBlocked: Long
+        get() = p.getLong("totalBlocked", 0)
+        set(v) = p.edit().putLong("totalBlocked", v).apply()
+
+    // ---- per-site settings (host based) ----
+    private fun hostSet(key: String) = p.getStringSet(key, emptySet())!!
+    private fun toggleHost(key: String, host: String, on: Boolean) {
+        val s = HashSet(hostSet(key))
+        if (on) s.add(host) else s.remove(host)
+        p.edit().putStringSet(key, s).apply()
+    }
+
+    fun isAdblockDisabledFor(host: String?) = host != null && host in hostSet("abOff")
+    fun setAdblockDisabledFor(host: String, disabled: Boolean) = toggleHost("abOff", host, disabled)
+
+    fun isDesktopFor(host: String?) = host != null && host in hostSet("desktop")
+    fun setDesktopFor(host: String, on: Boolean) = toggleHost("desktop", host, on)
+
+    fun searchUrl(query: String): String {
+        val enc = java.net.URLEncoder.encode(query, "UTF-8")
+        val tpl = if (searchEngine == SearchEngine.CUSTOM && customSearch.contains("%s")) customSearch
+        else if (searchEngine == SearchEngine.CUSTOM) SearchEngine.GOOGLE.search
+        else searchEngine.search
+        return tpl.replace("%s", enc)
+    }
+}

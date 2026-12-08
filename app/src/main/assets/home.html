@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<!-- Orion home screen: widgets. Data comes from the app through window.__emberHome (home tab only). -->
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="color-scheme" content="light dark"><title>New tab</title>
+<style>
+:root{--bg:#F2F2F4;--card:#fff;--ink:#1C1C1E;--soft:#8E8E93;--line:#0000000F;--raised:#0000000A;--accent:#2C2C2E}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1C1C1E;--ink:#F5F5F7;--soft:#98989F;--line:#FFFFFF14;--raised:#FFFFFF12}}
+.incog{--bg:#120E1A;--card:#1E1729;--ink:#F5F5F7;--soft:#B4ACC6;--line:#FFFFFF14;--raised:#FFFFFF12}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:500 14px system-ui,-apple-system,Roboto,sans-serif;overscroll-behavior:none}
+body{min-height:100vh}
+#wrap{padding:14px 14px 130px;transition:transform .35s cubic-bezier(.2,.9,.3,1.25)}
+#wrap.drag{transition:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.w{background:var(--card);border-radius:26px;padding:16px;position:relative;overflow:hidden;border:1px solid var(--line);
+   animation:rise .55s cubic-bezier(.2,.9,.3,1.2) both}
+.full{grid-column:1/-1}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+.w:active{transform:scale(.985);transition:transform .12s}
+.lbl{font:700 11px system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+
+/* pull to search */
+#pull{position:fixed;left:50%;top:10px;transform:translate(-50%,-70px);background:var(--card);color:var(--ink);border:1px solid var(--line);
+  border-radius:22px;padding:10px 16px;font-weight:700;font-size:13px;box-shadow:0 8px 24px #0002;z-index:9;display:flex;gap:8px;align-items:center;transition:transform .2s}
+#pull.go{background:var(--accent);color:#fff}
+
+/* hero sky */
+#sky{height:210px;padding:0;border:none;color:#fff}
+#sky canvas{position:absolute;inset:0;width:100%;height:100%}
+#sky .in{position:absolute;left:20px;bottom:18px;right:20px}
+#greet{font:600 15px system-ui;opacity:.85}
+#clock{font:300 64px/1 system-ui;letter-spacing:-2px;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+#clock b{font-weight:300;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:.25}}
+#date{font:600 13px system-ui;opacity:.75}
+#brand{position:absolute;top:16px;left:20px;font:700 12px system-ui;letter-spacing:.18em;opacity:.7}
+
+/* search */
+#search{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 10px;border-radius:30px}
+#eng{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 17px system-ui;flex:none;overflow:hidden;background:#4285F4}
+#eng img{width:24px;height:24px}
+#search .t{flex:1;color:var(--soft);font-size:15px}
+#search .k{font-size:11px;color:var(--soft);background:var(--raised);padding:6px 10px;border-radius:14px;font-weight:700}
+
+/* sites */
+#sites{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px}
+.s{display:flex;flex-direction:column;align-items:center;gap:7px;text-decoration:none;color:var(--ink);min-width:0}
+.s .ic{width:54px;height:54px;border-radius:18px;display:grid;place-items:center;color:#fff;font:800 21px system-ui;position:relative;overflow:hidden;
+  box-shadow:0 4px 12px #0000001A;transition:transform .15s}
+.s:active .ic{transform:scale(.9)}
+.s .ic img{position:absolute;inset:0;margin:auto;width:30px;height:30px;border-radius:6px;background:#fff;padding:3px;box-sizing:content-box}
+.s span{font-size:11.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft);font-weight:600}
+.empty{color:var(--soft);font-size:13px;line-height:1.5}
+
+/* shield */
+#shield .big{font:700 30px/1 system-ui;letter-spacing:-1px;margin-top:6px}
+#shield .sub{color:var(--soft);font-size:12px;margin-top:4px}
+#shield svg{position:absolute;right:-18px;top:-18px;width:110px;height:110px;opacity:.9}
+#bars{display:flex;align-items:flex-end;gap:4px;height:34px;margin-top:12px}
+#bars i{flex:1;border-radius:4px;background:var(--accent);opacity:.18;transform-origin:bottom;animation:grow .9s cubic-bezier(.2,.9,.3,1.2) both}
+#bars i.on{opacity:.85}
+@keyframes grow{from{transform:scaleY(0)}}
+
+/* moon */
+#moon{display:flex;flex-direction:column}
+#moon canvas{width:64px;height:64px;align-self:flex-end;margin-top:-6px}
+#moon .n{font:700 15px system-ui;margin-top:2px}
+#moon .sub{color:var(--soft);font-size:12px;margin-top:3px}
+
+/* day ring */
+#day{display:flex;align-items:center;gap:16px}
+#day svg{width:74px;height:74px;flex:none}
+#day .n{font:700 17px system-ui}
+#day .sub{color:var(--soft);font-size:12.5px;margin-top:3px;line-height:1.4}
+
+/* tabs */
+#tabs{display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:0 16px 2px;scrollbar-width:none}
+#tabs::-webkit-scrollbar{display:none}
+.tb{flex:none;width:150px;border-radius:18px;padding:12px;color:#fff;position:relative;overflow:hidden;min-height:92px;display:flex;flex-direction:column;justify-content:space-between}
+.tb::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,#ffffff30,#0000 60%)}
+.tb .h{font:800 18px system-ui;width:30px;height:30px;border-radius:10px;background:#fff3;display:grid;place-items:center}
+.tb .ti{font:700 13px/1.25 system-ui;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* note */
+#note .ta{min-height:58px;outline:none;font:500 15px/1.5 system-ui;color:var(--ink);white-space:pre-wrap;word-break:break-word}
+#note .ta:empty::before{content:attr(data-ph);color:var(--soft)}
+#note{background:linear-gradient(160deg,#FFF6D6,#FFE9A8);border:none;color:#3A2E00}
+#note .lbl{color:#8A6D00}
+#note .ta{color:#3A2E00}
+.incog #note,html.dark #note{background:linear-gradient(160deg,#3A3220,#2A2414)}
+@media (prefers-color-scheme:dark){#note{background:linear-gradient(160deg,#3A3220,#2A2414)}#note .ta{color:#FFE9A8}#note .lbl{color:#C9A94A}}
+.incog #note .ta{color:#FFE9A8}.incog #note .lbl{color:#C9A94A}
+#plain{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--soft);padding-bottom:60px;transition:transform .35s cubic-bezier(.2,.9,.3,1.25)}
+#plain .mk{color:var(--ink)}#plain h1{font:600 30px system-ui;margin:0;color:var(--ink);letter-spacing:-.5px}
+#plain .hint{font-size:12px;opacity:.7;margin-top:6px}
+#foot{text-align:center;color:var(--soft);font-size:12px;margin-top:18px;opacity:.8}
+</style></head>
+<body>
+<div id="pull"><span id="pi">↓</span><span id="pt">Pull to search</span></div>
+<div id="wrap"><div class="grid">
+
+  <div class="w full" data-w="sky" id="sky"><canvas id="skyc"></canvas>
+    <div id="brand"><svg viewBox="22 32 64 44" width="30" height="20" style="vertical-align:-5px;margin-right:6px"><path fill="currentColor" d="M34.5,51C36.50,59.00 36.50,59.00 44.5,61C36.50,63.00 36.50,63.00 34.5,71C32.50,63.00 32.50,63.00 24.5,61C32.50,59.00 32.50,59.00 34.5,51ZM54,41C56.60,51.40 56.60,51.40 67,54C56.60,56.60 56.60,56.60 54,67C51.40,56.60 51.40,56.60 41,54C51.40,51.40 51.40,51.40 54,41ZM73.5,37C75.50,45.00 75.50,45.00 83.5,47C75.50,49.00 75.50,49.00 73.5,57C71.50,49.00 71.50,49.00 63.5,47C71.50,45.00 71.50,45.00 73.5,37Z"/></svg>ORION</div>
+    <div class="in"><div id="greet">Hello</div><div id="clock">--<b>:</b>--</div><div id="date"></div></div>
+  </div>
+
+  <div class="w full" data-w="search" id="search"><div id="eng">G</div><div class="t" id="st">Search or type a site</div><div class="k">↓ pull</div></div>
+
+  <div class="w full" data-w="sites"><div class="lbl">★ Your sites</div><div id="sites"></div></div>
+
+  <div class="w" data-w="shield" id="shield">
+    <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="34" fill="none" stroke="var(--raised)" stroke-width="10"/>
+      <circle id="ring" cx="50" cy="50" r="34" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round"
+       stroke-dasharray="0 214" transform="rotate(-90 50 50)" style="transition:stroke-dasharray 1.2s cubic-bezier(.2,.9,.3,1)"/></svg>
+    <div class="lbl">🛡 Shield</div>
+    <div class="big" id="blk">0</div><div class="sub">ads &amp; trackers blocked</div>
+    <div class="sub" id="saved"></div>
+    <div id="bars"></div>
+  </div>
+
+  <div class="w" data-w="moon" id="moon"><div class="lbl">☾ Tonight</div><canvas id="moonc" width="128" height="128"></canvas>
+    <div class="n" id="mn">Moon</div><div class="sub" id="ms"></div></div>
+
+  <div class="w full" data-w="day" id="day">
+    <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="32" fill="none" stroke="var(--raised)" stroke-width="8"/>
+      <circle id="dring" cx="40" cy="40" r="32" fill="none" stroke="url(#dg)" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 201" transform="rotate(-90 40 40)"/>
+      <defs><linearGradient id="dg"><stop offset="0" stop-color="#FFB25E"/><stop offset="1" stop-color="#8E6CEF"/></linearGradient></defs>
+      <text x="40" y="45" text-anchor="middle" font-size="15" font-weight="800" fill="var(--ink)" id="dpct">0%</text></svg>
+    <div><div class="lbl" style="margin-bottom:4px">◔ Your day</div><div class="n" id="dn"></div><div class="sub" id="ds"></div></div>
+  </div>
+
+  <div class="w full" data-w="tabs" id="tabsw"><div class="lbl">⧉ Jump back in</div><div id="tabs"></div></div>
+
+  <div class="w full" data-w="note" id="note"><div class="lbl">✎ Quick note</div><div class="ta" id="ta" contenteditable="true" data-ph="Tap to jot something down…"></div></div>
+</div>
+<div id="foot">Swipe down anywhere to search</div>
+</div>
+<div id="plain"><div class="mk"><svg viewBox="22 32 64 44" width="66" height="45"><path fill="currentColor" d="M34.5,51C36.50,59.00 36.50,59.00 44.5,61C36.50,63.00 36.50,63.00 34.5,71C32.50,63.00 32.50,63.00 24.5,61C32.50,59.00 32.50,59.00 34.5,51ZM54,41C56.60,51.40 56.60,51.40 67,54C56.60,56.60 56.60,56.60 54,67C51.40,56.60 51.40,56.60 41,54C51.40,51.40 51.40,51.40 54,41ZM73.5,37C75.50,45.00 75.50,45.00 83.5,47C75.50,49.00 75.50,49.00 73.5,57C71.50,49.00 71.50,49.00 63.5,47C71.50,45.00 71.50,45.00 73.5,37Z"/></svg></div><h1>Orion</h1><div>Swipe down to search</div><div class="hint">Add widgets in Settings → Home screen widgets</div>
+</div>
+
+<script>
+const B = window.__emberHome, $ = id => document.getElementById(id);
+let D = {};
+function load(){ try{ D = JSON.parse(B ? B.data() : '{}') }catch(e){ D = {} } }
+
+/* ---------- sky ---------- */
+const sky=$('skyc'), sx=sky.getContext('2d'); let stars=[], t0=performance.now();
+const ORI=[[.30,.18],[.62,.22],[.47,.06],[.40,.50],[.47,.46],[.54,.42],[.34,.82],[.68,.76]];
+const ORL=[[2,0],[2,1],[0,3],[1,5],[3,4],[4,5],[3,6],[5,7]];
+function phaseOfDay(h){ // [top, bottom, starAlpha]
+  if(h<5||h>=20.5) return ['#0B0A1C','#2B2370',1];
+  if(h<7) return ['#2B2370','#FF9E7A',.5];
+  if(h<9) return ['#6FA8F0','#FFD3A8',0];
+  if(h<17) return ['#3D84E6','#9CCBFF',0];
+  if(h<19) return ['#5B4BB0','#FF9466',.2];
+  return ['#1E1850','#B05A7A',.7];
+}
+function sizeSky(){ const r=sky.getBoundingClientRect(), d=devicePixelRatio; sky.width=r.width*d; sky.height=r.height*d;
+  stars=Array.from({length:70},()=>({x:Math.random(),y:Math.random()*.8,r:Math.random()*1.3+.3,p:Math.random()*6})) }
+function drawSky(now){
+  const W=sky.width,H=sky.height,d=devicePixelRatio, dt=new Date(), h=dt.getHours()+dt.getMinutes()/60, [a,b,sa]=phaseOfDay(h);
+  const g=sx.createLinearGradient(0,0,W*.3,H); g.addColorStop(0,a); g.addColorStop(1,b); sx.fillStyle=g; sx.fillRect(0,0,W,H);
+  const t=(now-t0)/1000;
+  if(sa>0){
+    for(const s of stars){ sx.globalAlpha=sa*(.45+.55*Math.sin(t*1.3+s.p)**2); sx.fillStyle='#fff'; sx.beginPath(); sx.arc(s.x*W,s.y*H,s.r*d,0,7); sx.fill() }
+    // Orion, top right
+    const ox=W*.58, oy=H*.08, ow=W*.34, oh=H*.62, P=ORI.map(([x,y])=>[ox+x*ow,oy+y*oh]);
+    sx.globalAlpha=sa*.35; sx.strokeStyle='#fff'; sx.lineWidth=1*d; sx.beginPath();
+    for(const [i,j] of ORL){ sx.moveTo(...P[i]); sx.lineTo(...P[j]) } sx.stroke();
+    P.forEach((p,i)=>{ sx.globalAlpha=sa*(.75+.25*Math.sin(t*2+i)); sx.fillStyle=i==0?'#FFB25E':i==7?'#BFD4FF':'#fff';
+      sx.beginPath(); sx.arc(p[0],p[1],(i==0||i==7?2.6:1.9)*d,0,7); sx.fill() });
+  }
+  // sun / moon on an arc across the card
+  const day=h>=6&&h<19, f=day?(h-6)/13:((h+24-19)%24)/11, cx=W*(.08+.84*f), cy=H*(.62-.5*Math.sin(Math.PI*f));
+  sx.globalAlpha=1;
+  const glow=sx.createRadialGradient(cx,cy,0,cx,cy,46*d); glow.addColorStop(0,day?'#FFE9B0':'#ffffff60'); glow.addColorStop(1,'#fff0');
+  sx.fillStyle=glow; sx.beginPath(); sx.arc(cx,cy,46*d,0,7); sx.fill();
+  sx.fillStyle=day?'#FFF3D0':'#F4F1FF'; sx.beginPath(); sx.arc(cx,cy,(day?13:10)*d,0,7); sx.fill();
+  if(!day){ sx.fillStyle=b; sx.globalAlpha=.9; sx.beginPath(); sx.arc(cx+5*d,cy-3*d,9*d,0,7); sx.fill(); sx.globalAlpha=1 }
+  requestAnimationFrame(drawSky);
+}
+
+/* ---------- clock / greeting / day ---------- */
+function tick(){
+  const d=new Date(), h=d.getHours(), m=d.getMinutes();
+  $('clock').innerHTML=String(h).padStart(2,'0')+'<b>:</b>'+String(m).padStart(2,'0');
+  $('greet').textContent = D.incognito ? 'Incognito · nothing is saved' :
+    h<5?'Up late? ✦':h<12?'Good morning':h<17?'Good afternoon':h<21?'Good evening':'Good night';
+  $('date').textContent=d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+  const pct=(h*60+m)/1440, left=1440-(h*60+m);
+  $('dring').setAttribute('stroke-dasharray',(201*pct).toFixed(1)+' 201'); $('dpct').textContent=Math.round(pct*100)+'%';
+  $('dn').textContent = Math.floor(left/60)+'h '+(left%60)+'m left today';
+  const wk=(d.getDay()+6)%7, yday=Math.floor((d-new Date(d.getFullYear(),0,1))/864e5)+1;
+  const toWe=5-wk, we=toWe<=0?'it\'s the weekend ✦':toWe==1?'weekend tomorrow':toWe+' days to the weekend';
+  $('ds').textContent='Day '+yday+' of the year · '+we;
+}
+
+/* ---------- moon ---------- */
+function moon(){
+  const syn=29.530588853, ref=Date.UTC(2000,0,6,18,14)/864e5, age=((Date.now()/864e5-ref)%syn+syn)%syn, ph=age/syn;
+  const names=['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'];
+  const n=names[Math.floor(ph*8+.5)%8], illum=Math.round((1-Math.cos(2*Math.PI*ph))/2*100);
+  $('mn').textContent=n; const toFull=((14.77-age)+syn)%syn;
+  $('ms').textContent=illum+'% lit · full in '+Math.round(toFull)+'d';
+  const c=$('moonc').getContext('2d'), r=54, cx=64, cy=64; c.clearRect(0,0,128,128);
+  c.fillStyle='#8883'; c.beginPath(); c.arc(cx,cy,r,0,7); c.fill();
+  // lit part: half disc + terminator ellipse
+  c.fillStyle='#F4EFD9'; c.beginPath();
+  const wax=ph<.5, k=Math.cos(2*Math.PI*ph); // 1 new .. -1 full
+  c.arc(cx,cy,r,-Math.PI/2,Math.PI/2,!wax);
+  c.ellipse(cx,cy,Math.abs(k)*r,r,0,Math.PI/2,-Math.PI/2,(wax? k>0 : k<0) );
+  c.fill();
+  c.fillStyle='#0001'; [[-14,-12,9],[16,10,7],[-6,22,5],[20,-20,4]].forEach(([x,y,s])=>{c.beginPath();c.arc(cx+x,cy+y,s,0,7);c.fill()});
+}
+
+/* ---------- data widgets ---------- */
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function render(){
+  load();
+  document.documentElement.classList.toggle('incog',!!D.incognito);
+  if(D.accent) document.documentElement.style.setProperty('--accent',D.accent);
+  // engine
+  const e=D.engine||{label:'Google',letter:'G',color:'#4285F4'};
+  $('eng').style.background=e.icon?'#fff':e.color; $('eng').innerHTML=e.icon?'<img src="'+esc(e.icon)+'" onerror="this.parentNode.textContent=\''+esc(e.letter)+'\';this.parentNode.style.background=\''+e.color+'\'">':esc(e.letter);
+  $('st').textContent='Search with '+e.label;
+  // sites
+  const S=D.sites||[];
+  $('sites').innerHTML = S.length ? S.map(s=>'<a class="s" href="'+esc(s.u)+'"><div class="ic" style="background:'+s.c+'">'+esc(s.l)+
+     (D.incognito?'':'<img src="https://'+esc(s.h)+'/favicon.ico" onerror="this.remove()" loading="lazy">')+'</div><span>'+esc(s.n)+'</span></a>').join('')
+     : '<div class="empty" style="grid-column:1/-1">Sites you visit often will show up here.</div>';
+  // shield
+  const n=D.blocked||0; $('blk').textContent=n.toLocaleString();
+  const mb=n*0.018; $('saved').textContent = n ? '≈ '+(mb>=1024?(mb/1024).toFixed(1)+' GB':mb.toFixed(mb<10?1:0)+' MB')+' of data saved' : 'Browse a bit to see it work';
+  setTimeout(()=>$('ring').setAttribute('stroke-dasharray',(214*Math.min(1,Math.log10(n+1)/5)).toFixed(1)+' 214'),80);
+  const seed=[.4,.7,.5,.9,.6,.8,1]; $('bars').innerHTML=seed.map((v,i)=>'<i class="'+(i==6?'on':'')+'" style="height:'+(25+v*75)+'%;animation-delay:'+(i*50)+'ms"></i>').join('');
+  // open tabs
+  const T=D.tabs||[];
+  $('tabs').innerHTML=T.map(t=>'<div class="tb" data-id="'+t.id+'" style="background:'+t.c+'"><div class="h">'+esc(t.l)+'</div><div class="ti">'+esc(t.t)+'</div></div>').join('');
+  document.querySelectorAll('.tb').forEach(el=>el.onclick=()=>B&&B.tab(+el.dataset.id));
+  // only the widgets switched on in Settings; none = the plain, minimal home
+  const on=new Set(D.widgets||[]);
+  document.querySelectorAll('[data-w]').forEach(w=>{ let show=on.has(w.dataset.w); if(w.id=='tabsw'&&!T.length) show=false; w.style.display=show?'':'none' });
+  const halves=['shield','moon'].filter(x=>on.has(x));
+  document.querySelectorAll('#shield,#moon').forEach(w=>w.classList.toggle('full',halves.length==1));
+  const any=[...document.querySelectorAll('[data-w]')].some(w=>w.style.display!='none');
+  $('wrap').style.display=any?'':'none'; $('plain').style.display=any?'none':'flex';
+  if(any && on.has('sky')) sizeSky();
+  document.querySelectorAll('.w').forEach((w,i)=>w.style.animationDelay=(i*45)+'ms');
+}
+window.orionRefresh=render;
+
+/* ---------- note ---------- */
+const ta=$('ta'); ta.textContent=localStorage.getItem('note')||'';
+ta.addEventListener('input',()=>localStorage.setItem('note',ta.innerText));
+
+/* ---------- search + pull-down ---------- */
+$('search').onclick=()=>B&&B.search();
+let y0=null,x0=0,dy=0,armed=false; const wrap=$('wrap'),pull=$('pull');
+addEventListener('touchstart',e=>{ if(scrollY>0||e.target.closest('#ta,#tabs')){y0=null;return} y0=e.touches[0].clientY; x0=e.touches[0].clientX; dy=0; armed=false },{passive:true});
+addEventListener('touchmove',e=>{
+  if(y0==null) return; dy=e.touches[0].clientY-y0;
+  if(dy<0||Math.abs(e.touches[0].clientX-x0)>dy){ if(dy<-10) y0=null; return }
+  const r=Math.min(140,dy*.5); wrap.classList.add('drag'); const tgt=wrap.style.display=='none'?$('plain'):wrap; tgt.style.transition='none'; tgt.style.transform='translateY('+r+'px)';
+  pull.style.transform='translate(-50%,'+(Math.min(r,90)-70)+'px)';
+  const now=r>70; if(now!==armed){ armed=now; pull.classList.toggle('go',now); $('pt').textContent=now?'Release to search':'Pull to search'; $('pi').textContent=now?'⌕':'↓'; if(now&&B)B.tick() }
+},{passive:true});
+addEventListener('touchend',()=>{
+  if(y0==null) return; y0=null; wrap.classList.remove('drag'); wrap.style.transform=''; $('plain').style.transition=''; $('plain').style.transform=''; pull.style.transform='translate(-50%,-70px)';
+  if(armed&&B) B.search(); armed=false; pull.classList.remove('go'); $('pt').textContent='Pull to search'; $('pi').textContent='↓';
+});
+
+/* ---------- go ---------- */
+render(); tick(); moon(); sizeSky(); requestAnimationFrame(drawSky);
+setInterval(tick,1000*15); addEventListener('resize',sizeSky);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ render(); tick() } });
+</script>
+</body></html>

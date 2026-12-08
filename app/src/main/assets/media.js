@@ -1,0 +1,35 @@
+// Ember media watcher: tells the island when the page plays or pauses audio/video,
+// and lets the island toggle playback. Top frame only (the island can only control that).
+(function () {
+  'use strict';
+  if (window.top !== window || window.__emberMediaRan) return;
+  window.__emberMediaRan = true;
+  var bridge = window.__emberMedia;
+  if (!bridge) return;
+  var last = null;
+
+  function all() { return Array.prototype.slice.call(document.querySelectorAll('video,audio')); }
+  function anyPlaying() { return all().some(function (m) { return !m.paused && !m.ended; }); }
+  function title() {
+    var t = document.title || location.hostname;
+    var ms = navigator.mediaSession && navigator.mediaSession.metadata;
+    if (ms && ms.title) t = ms.title;
+    return t;
+  }
+
+  function onEvent(e) {
+    var m = e.target;
+    if (!(m instanceof HTMLMediaElement)) return;
+    // Ignore muted autoplay previews (feeds, hover previews).
+    if (m.muted && (e.type === 'play' || e.type === 'playing')) return;
+    if (e.type === 'play' || e.type === 'playing') { last = m; bridge.state(true, title()); }
+    else if (!anyPlaying()) bridge.state(false, title());
+  }
+  ['play', 'playing', 'pause', 'ended'].forEach(function (t) { document.addEventListener(t, onEvent, true); });
+
+  window.__emberToggleMedia = function () {
+    var playing = all().filter(function (m) { return !m.paused && !m.ended; });
+    if (playing.length) playing.forEach(function (m) { m.pause(); });
+    else { var m = last || all()[0]; if (m) m.play(); }
+  };
+})();
