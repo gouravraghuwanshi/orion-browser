@@ -162,17 +162,32 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
     private val faces = HashMap<Face, View>()
 
     // idle
-    private val idleFav = FavView(ctx, 24f, 7f, 11f)
-    private val idleText = label(14f, Palette.INK)
+    // One UI 9.5: a wide rounded tile that almost fills the pill's height
+    private val idleFav = FavView(ctx, 30f, 10f, 14f, widthDp = 54f)
+    private val idleText = label(15f, Palette.INK, true).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
     // mini
-    private val miniFav = FavView(ctx, 16f, 5f, 8f)
-    private val miniText = label(12f, Palette.INK, true)
-    private val miniFill = View(ctx)
+    // mini (while reading): the same One UI pill, just smaller — small wide tile + bold label
+    private val miniFav = FavView(ctx, 22f, 7f, 10f, widthDp = 38f)
+    private val miniText = label(12.5f, Palette.INK, true).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+    /** Reading progress: the mini pill fills with the site's colour from left to right. */
+    private val miniFill = object : View(ctx) {
+        var p = 0f; set(v) { field = v; invalidate() }
+        var color = Palette.ACCENT; set(v) { field = v; invalidate() }
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rr = RectF()
+        override fun onDraw(c: Canvas) {
+            val h = height.toFloat()
+            if (p <= 0f) return
+            paint.color = color
+            rr.set(0f, 0f, (width * p).coerceAtLeast(h), h)
+            c.drawRoundRect(rr, h / 2, h / 2, paint)
+        }
+    }
     // media
-    private val mediaThumb = FavView(ctx, 32f, 9f, 13f)
+    private val mediaThumb = FavView(ctx, 32f, 10f, 15f, widthDp = 60f)
     private val mediaTitle = label(13.5f, Palette.INK, true)
     private val mediaSub = label(11f, Palette.SOFT, true)
-    private val playBtn = roundButton("❚❚", 36f)
+    private val playBtn = roundButton("❚❚", 32f)
     // download
     private val dlRing = RingView(ctx)
     private val dlTitle = label(13.5f, Palette.INK, true)
@@ -208,14 +223,14 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
         gravity = Gravity.CENTER
         clipChildren = false; clipToPadding = false
 
-        addView(brL, LayoutParams(dpi(9f), dpi(28f)).apply { marginEnd = dpi(7f) })
-        addView(card, LayoutParams(dpi(300f), dpi(44f)))
-        bubble.background = rounded(Palette.SOLID, dp(22f)).apply { setStroke(1, Palette.BORDER) }; bubble.elevation = dp(8f)
-        bubble.addView(bubbleRing, FrameLayout.LayoutParams(dpi(32f), dpi(32f), Gravity.CENTER))
+        addView(brL, LayoutParams(dpi(7f), dpi(26f)).apply { marginEnd = dpi(4f) })
+        addView(card, LayoutParams(dpi(280f), dpi(38f)))
+        bubble.background = rounded(Palette.SOLID, dp(19f)).apply { setStroke(1, Palette.BORDER) }; bubble.elevation = dp(8f)
+        bubble.addView(bubbleRing, FrameLayout.LayoutParams(dpi(28f), dpi(28f), Gravity.CENTER))
         bubble.visibility = GONE
         bubble.setOnClickListener { Haptics.tap(it); host.islandDownloadTap() }
-        addView(bubble, LayoutParams(dpi(44f), dpi(44f)).apply { marginStart = dpi(8f) })
-        addView(brR, LayoutParams(dpi(9f), dpi(28f)).apply { marginStart = dpi(7f) })
+        addView(bubble, LayoutParams(dpi(38f), dpi(38f)).apply { marginStart = dpi(8f) })
+        addView(brR, LayoutParams(dpi(7f), dpi(26f)).apply { marginStart = dpi(4f) })
 
         buildFaces()
         faces.values.forEach { it.visibility = INVISIBLE; it.alpha = 0f }
@@ -283,22 +298,19 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
 
     private fun buildFaces() {
         // idle: [fav] host · title
-        addFace(Face.IDLE, row(10f, 16f, idleFav, gap(10f), grow(idleText)))
+        addFace(Face.IDLE, row(4f, 16f, idleFav, gap(14f), grow(idleText)))
 
         // mini: tiny capsule with reading progress
         addFace(Face.MINI, FrameLayout(context).apply {
-            addView(row(0f, 0f, miniFav, gap(6f), miniText).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
-            val track = FrameLayout(context).apply { background = rounded(Palette.RAISED, dp(1f)) }
-            miniFill.background = rounded(Palette.ACCENT, dp(1f)); miniFill.pivotX = 0f; miniFill.scaleX = 0f
-            track.addView(miniFill, FrameLayout.LayoutParams(-1, -1))
-            addView(track, FrameLayout.LayoutParams(-1, dpi(2f), Gravity.BOTTOM).apply { setMargins(dpi(12f), 0, dpi(12f), dpi(3f)) })
+            addView(miniFill, FrameLayout.LayoutParams(-1, -1))
+            addView(row(4f, 4f, miniFav), FrameLayout.LayoutParams(-1, -1))
         })
 
         // media
-        addFace(Face.MEDIA, row(8f, 6f, mediaThumb, gap(10f), grow(twoLine(mediaTitle, mediaSub)), gap(8f), playBtn))
+        addFace(Face.MEDIA, row(3f, 4f, mediaThumb, gap(12f), grow(twoLine(mediaTitle, mediaSub)), gap(8f), playBtn))
 
         // download
-        dlRing.layoutParams = LayoutParams(dpi(32f), dpi(32f))
+        dlRing.layoutParams = LayoutParams(dpi(30f), dpi(30f))
         addFace(Face.DOWNLOAD, row(8f, 14f, dlRing, gap(10f), grow(twoLine(dlTitle, dlSub))))
 
         // flash
@@ -400,13 +412,13 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
 
     private fun target(f: Face): Pair<Float, Float> {
         val sw = resources.displayMetrics.widthPixels.toFloat()
-        val small = min(sw - dp(80f), dp(300f))
+        val small = min(sw - dp(80f), dp(280f))
         val big = min(sw - dp(24f), dp(440f))
         return when (f) {
-            Face.IDLE -> small to dp(44f)
-            Face.MINI -> dp(132f) to dp(28f)
-            Face.MEDIA -> (if (downloadOn) small - dp(52f) else small) to dp(48f)
-            Face.DOWNLOAD -> small to dp(48f)
+            Face.IDLE -> idleWidth(small) to dp(38f)
+            Face.MINI -> dp(124f) to dp(30f)
+            Face.MEDIA -> (if (downloadOn) small - dp(48f) else small) to dp(38f)
+            Face.DOWNLOAD -> small to dp(38f)
             Face.FLASH -> flashWidth to dp(40f)
             Face.ASK -> big to dp(122f)
             Face.FIND -> big to dp(46f)
@@ -416,6 +428,12 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
             }
             Face.SHIELD -> big to dp(200f)
         }
+    }
+
+    /** One UI pill: only as wide as tile + text. */
+    private fun idleWidth(max: Float): Float {
+        val text = idleText.paint.measureText(idleText.text?.toString() ?: "")
+        return (dp(4f + 54f + 14f + 18f) + text).coerceIn(dp(160f), max)
     }
 
     private fun setFace(f: Face) {
@@ -438,6 +456,28 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
         resize()
         updateBrackets()
         updateBubble()
+        tintCard()
+    }
+
+    private var cardColor = 0
+    private fun tintCard() {
+        val to = if (incognito) Palette.SOLID_INCOG else if (face.big) Palette.SOLID_BIG else Palette.SOLID
+        if (to == cardColor) return
+        val from = if (cardColor == 0) to else cardColor
+        cardColor = to
+        ValueAnimator.ofArgb(from, to).apply {
+            duration = 220
+            addUpdateListener { card.bg.setColor(it.animatedValue as Int) }
+            start()
+        }
+    }
+
+    // Brackets only where there is a tab to swipe to, in that tab's colour.
+    private var hasPrev = false; private var hasNext = false
+    fun setNeighbours(prev: Int?, next: Int?) {
+        brL.tint = prev; brR.tint = next
+        val p = prev != null; val n = next != null
+        if (p != hasPrev || n != hasNext) { hasPrev = p; hasNext = n; updateBrackets() }
     }
 
     private fun resize() {
@@ -450,7 +490,8 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
     private fun updateBrackets() {
         val big = face.big
         for (b in arrayOf(brL, brR)) {
-            b.spring(Spring.ALPHA, if (big) 0f else if (face == Face.MINI) 0.7f else 1f, Spring.SOFT, Spring.SMOOTH)
+            val present = if (b === brL) hasPrev else hasNext
+            b.spring(Spring.ALPHA, if (big || !present) 0f else if (face == Face.MINI) 0.7f else 1f, Spring.SOFT, Spring.SMOOTH)
             b.spring(Spring.SCALE_X, if (big) 0.4f else 1f)
             b.spring(Spring.SCALE_Y, if (big) 0.4f else if (face == Face.MINI) 0.65f else 1f)
         }
@@ -583,14 +624,15 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
     /** Text to show in the address field when the user starts editing (current URL). */
     var currentUrl: String = ""
 
-    fun setSite(color: Int, letter: String, icon: Bitmap?, line: CharSequence, incog: Boolean) {
+    fun setSite(color: Int, letter: String, icon: Bitmap?, line: CharSequence, incog: Boolean, art: Bitmap? = null) {
         siteColor = color
         incognito = incog
-        idleFav.set(color, letter, icon)
-        miniFav.set(color, letter, icon)
+        idleFav.set(color, letter, icon); idleFav.setArt(art)
+        miniFav.set(color, letter, icon); miniFav.setArt(art)
         idleText.text = line
+        if (face == Face.IDLE) resize()
         brL.hotColor = loaderColor(); brR.hotColor = loaderColor()
-        card.bg.setColor(if (incog) Palette.SOLID_INCOG else Palette.SOLID)
+        tintCard()
         val next = colorsFor(incog)
         if (!next.contentEquals(cols)) {
             recolor(card, cols, next); cols = next
@@ -598,7 +640,10 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
             shStats.forEach { it.setTextColor(if (incog && Palette.light) ink else Palette.ACCENT) }
         }
         (bubble.background as GradientDrawable).setColor(if (incog) Palette.SOLID_INCOG else Palette.SOLID)
-        miniFill.background = rounded(loaderColor(), dp(1f))
+        // the site's colour, lifted a little so it glows on the black pill
+        miniFill.color = loaderColor().let { c ->
+            Color.argb(0xB3, Color.red(c) + (255 - Color.red(c)) / 5, Color.green(c) + (255 - Color.green(c)) / 5, Color.blue(c) + (255 - Color.blue(c)) / 5)
+        }
         dlRing.color = loaderColor(); bubbleRing.color = loaderColor()
         card.invalidate()
     }
@@ -622,17 +667,17 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
     val isReading get() = readingMini
 
     fun setReadProgress(p: Float, minutesLeft: Int) {
-        miniFill.scaleX = p.coerceIn(0f, 1f)
-        miniText.text = if (minutesLeft > 0) "$minutesLeft min left" else "Reading"
+        miniFill.p = p.coerceIn(0f, 1f)
+
     }
 
-    fun setMedia(title: String?, sub: String, playing: Boolean, color: Int, letter: String, icon: Bitmap?) {
+    fun setMedia(title: String?, sub: String, playing: Boolean, color: Int, letter: String, icon: Bitmap?, art: Bitmap? = null) {
         val was = mediaOn
         mediaOn = title != null
         if (title != null) {
             mediaTitle.text = title; mediaSub.text = sub
             playBtn.text = if (playing) "❚❚" else "▶"
-            mediaThumb.set(color, letter, icon)
+            mediaThumb.set(color, letter, icon); mediaThumb.setArt(art)
         }
         if (was != mediaOn && !face.big && face != Face.FLASH) setFace(restingFace())
     }

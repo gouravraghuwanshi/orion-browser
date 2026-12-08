@@ -39,8 +39,8 @@ object Prefs {
         set(v) = p.edit().putString("customSearch", v).apply()
 
     var islandStyle: IslandStyle
-        get() = runCatching { IslandStyle.valueOf(p.getString("islandStyle", "WHITE")!!) }.getOrDefault(IslandStyle.WHITE)
-        set(v) = p.edit().putString("islandStyle", v.name).apply()
+        get() = runCatching { IslandStyle.valueOf(p.getString("islandStyle2", "ONEUI")!!) }.getOrDefault(IslandStyle.ONEUI)
+        set(v) = p.edit().putString("islandStyle2", v.name).apply()
 
     /** How often each quick action was used, so favourites come first. */
     fun cmdUses(id: String) = p.getInt("cmd_$id", 0)

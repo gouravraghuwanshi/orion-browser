@@ -1,89 +1,83 @@
 <p align="center">
-  <img src="docs/orion-mark.svg" width="96" alt="Orion">
+  <img src="docs/orion-mark.svg" width="88" alt="Orion">
 </p>
 
 <h1 align="center">Orion</h1>
-<p align="center"><i>A browser for those who have grown weary of browsers.</i></p>
+<p align="center">A small Android browser with one control at the bottom of the screen.</p>
 
 ---
 
-## Prologue
+Orion is about 3 MB. It uses the Android System WebView that is already on your phone and blocks ads with Brave's adblock engine. It has no toolbar. You control it with a single pill at the bottom of the screen, styled after Samsung's One UI live notification pill.
 
-When Orion was three megabytes old, it went down from the mountain and spoke to the browsers in the marketplace:
+## Using it
 
-*"Behold, you have made yourselves heavy. You carry sync and accounts and wallets and news feeds and a hundred buttons, and you call this burden a feature. I teach you the lighter browser. The browser is something that shall be overcome."*
+The pill shows the site you're on. Gestures on it:
 
-And the browsers laughed, for they were two hundred megabytes and very sure of themselves.
-
-## On What Is Here
-
-**1.**
-One island at the bottom of the screen. Not a toolbar, for a toolbar is a cage you look at all day. The island becomes what is needed: the address bar, the search, the music that plays, the download that arrives, the question a site asks. Then it becomes small again. *What does not need to be seen should not be seen.*
-
-**2.**
-Swipe the island left and right: the tabs. Swipe it up: all your tabs, stacked like cards in a wallet. Swipe it down: search. Hold it: everything else. The brackets `( )` beside it whisper that it can be moved. A whisper is enough for the attentive.
-
-**3.**
-The ads are blocked by **Brave's adblock engine**, written in Rust, compiled for your phone, and fed with EasyList, EasyPrivacy and uBlock Origin's filters. Network requests are refused before they are born; the cosmetic remains are hidden. *He who fights with ads should see to it that he does not himself become an ad.*
-
-**4.**
-It uses the WebView already on your phone. It does not bring its own engine like a guest who arrives with his own furniture. Hence: about **3 MB**.
-
-**5.**
-Incognito tabs live in their own profile and forget everything when the last one closes. This is not cruelty. It is hygiene.
-
-**6.**
-A home screen that is empty by default, as a morning should be. If you desire more, go to *Settings → Home screen widgets* and summon them: a living sky that follows the hour (Orion appears at night), your most visited sites, your open tabs, the shield's tally, the phase of the moon, the hours left in your day, a note to yourself.
-
-**7.**
-And further: downloads, bookmarks and history (with import and export), find in page, desktop mode remembered per site, a popup blocker, fullscreen video and picture-in-picture, passkeys where Android allows them, a choice of search engines. All of this, and still no account to create. *There is no sync. You are already in one place; why pretend otherwise?*
-
-## On Obtaining It
-
-Go to **[Releases](../../releases)** and take the newest APK.
-
-| File | For whom |
+| Gesture | What it does |
 |---|---|
-| `orion-arm64-v8a.apk` | Nearly every phone made in the last seven years. Take this one. |
-| `orion-armeabi-v7a.apk` | Old phones. |
-| `orion-universal.apk` | Those who do not know, and do not wish to know. |
+| Tap | Search or type an address |
+| Swipe down | Search |
+| Swipe left / right | Previous / next tab |
+| Swipe up | All tabs, as a stack of cards |
+| Hold | Quick actions (copy link, share, find, bookmark, desktop site, settings…) |
 
-Android 8 or newer. Android will warn you that the app is from an unknown source. It is right; it does not know me. Install it anyway, or do not. *Freedom is the will to be responsible for ourselves.*
+The `( )` arcs next to the pill appear when there is another tab to swipe to. Each one takes the colour of that tab.
 
-## On Building It Yourself
+While you read, the pill shrinks and fills with the site's colour as you scroll down the page. It also turns into a media control when something is playing, and shows download progress.
 
-You will need the Android SDK (platform 35), JDK 17, Gradle 8.14, and Rust with the Android targets and the NDK.
+In the tab view, tap a card to open it, swipe it sideways to close it, or hold and drag to reorder.
+
+## Features
+
+- Ad and tracker blocking with [adblock-rust](https://github.com/brave/adblock-rust), using EasyList, EasyPrivacy and uBlock Origin's filter lists
+- Incognito tabs that keep their cookies and storage separate and clear them when the last one closes
+- A plain home screen, with optional widgets in Settings → Home screen widgets (clock and sky, your most visited sites, open tabs, blocking stats, moon phase, a note)
+- Bookmarks and history, with import and export in the format Chrome and Firefox use
+- Downloads, find in page, desktop mode remembered per site, popup blocking
+- Fullscreen video and picture-in-picture
+- Google, DuckDuckGo, Brave Search, Bing, Startpage or a custom search engine
+- Passkeys, where Android allows them for third-party browsers
+
+There are no accounts and no sync.
+
+## Install
+
+Download the APK from [Releases](../../releases):
+
+- `orion-arm64-v8a.apk` works on almost every phone from the last several years
+- `orion-armeabi-v7a.apk` is for older 32-bit phones
+- `orion-universal.apk` works on anything but is larger
+
+You need Android 8 or newer. Android will ask you to allow installing apps from this source.
+
+## Building
+
+You need JDK 17, Gradle 8.14, the Android SDK (platform 35) and Rust with the Android targets and NDK.
 
 ```sh
-./build-rust.sh                 # the adblock engine → app/src/main/jniLibs
-gradle assembleRelease          # → app/build/outputs/apk/release/
+./build-rust.sh          # builds the adblock library into app/src/main/jniLibs
+gradle assembleRelease   # APKs end up in app/build/outputs/apk/release/
 ```
 
-This browser was built entirely on a phone, inside Alpine Linux, under proot. The details of that descent are in `AGENTS.md`. *One must still have chaos in oneself to compile Kotlin on Android.*
+Orion was written and built on an Android phone, inside Alpine Linux. `AGENTS.md` has the notes for that setup.
 
-## On Its Anatomy
+## Layout
 
 ```
 app/src/main/java/app/ember/browser/
-  BrowserActivity.kt   the browser: tabs, WebView, everything that happens
-  ui/Island.kt         the island and its faces
-  ui/Wallet.kt         the tabs, as cards
-  adblock/             the bridge to the Rust engine
-  data/                history, bookmarks, preferences
+  BrowserActivity.kt   tabs, WebView setup, everything the browser does
+  ui/Island.kt         the pill and its states
+  ui/Wallet.kt         the tab cards
+  adblock/             JNI bridge to the Rust engine
+  data/                history, bookmarks, settings
 app/src/main/assets/
-  home.html            the home screen and its widgets
-  cosmetic.js          hides what the network filter could not stop
-rust/adblock-jni/      adblock-rust, exposed through JNI
+  home.html            home screen and widgets
+  cosmetic.js          hides ad elements the network filter didn't catch
+rust/adblock-jni/      adblock-rust exposed through JNI
 ```
 
-The package is still called `app.ember.browser`. Orion was once named Ember. One does not forget one's past by renaming it; one merely outgrows it.
-
-## Epilogue
-
-*"I tell you: one must still have chaos in oneself to give birth to a dancing star."*
-
-Here are three of them, in a row.
+The package name is still `app.ember.browser` because the project started under the name Ember. Keeping it lets new versions install over old ones.
 
 ---
 
-<sub>Ad blocking by <a href="https://github.com/brave/adblock-rust">adblock-rust</a> (MPL-2.0). Filter lists belong to their authors.</sub>
+<sub>Ad blocking by adblock-rust (MPL-2.0). Filter lists belong to their authors.</sub>

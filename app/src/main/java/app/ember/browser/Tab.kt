@@ -28,6 +28,11 @@ class Tab(
     /** Site color (page theme-color, or a stable warm color per host). */
     var color: Int = 0
     var favicon: Bitmap? = null
+    /** The page's own picture (og:image), shown full-bleed in the island tile. */
+    var art: Bitmap? = null
+    var artUrl: String? = null
+    /** Reported by the page: true when nothing under the finger is scrolled (pull-to-refresh allowed). */
+    @Volatile var atTop = true
     /** Small screenshot for the tab cards. */
     var thumb: Bitmap? = null
     /** Estimated reading time of the current page, in minutes. */

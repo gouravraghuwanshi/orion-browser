@@ -158,12 +158,15 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
         scrim.setOnClickListener { island.rest() }
         swipe.setColorSchemeColors(Palette.ACCENT)
         swipe.setOnRefreshListener { current?.webView?.reload() ?: run { swipe.isRefreshing = false } }
-        swipe.setOnChildScrollUpCallback { _, _ -> (current?.webView?.scrollY ?: 0) > 0 }
+        swipe.setOnChildScrollUpCallback { _, _ ->
+            val t = current
+            t == null || (t.webView?.scrollY ?: 0) > 0 || !t.atTop
+        }
         setupInsets()
 
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
         Adblock.loadScripts(this)
-        mediaScript = assets.open("media.js").bufferedReader().use { it.readText() }
+        mediaScript = assets.open("media.js").bufferedReader().use { it.readText() } + "\n" + SCROLL_JS
         docStartScripts = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         val def = WebSettings.getDefaultUserAgent(this)
         mobileUA = def.replace("; wv)", ")").replace(Regex("Version/\\d+\\.\\d+ "), "")
@@ -263,19 +266,10 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
     private fun updateIsland() {
         val t = current ?: return
         if (t.color == 0) t.color = Palette.forHost(t.host)
-        val line = SpannableStringBuilder()
-        if (t.isHome) {
-            line.append(if (t.incognito) "Incognito · search or type a site" else "Search or type a site")
-            line.setSpan(ForegroundColorSpan(island.softFor(t.incognito)), 0, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        } else {
-            val h = t.host?.removePrefix("www.") ?: t.url
-            line.append(h)
-            line.setSpan(StyleSpan(android.graphics.Typeface.BOLD), 0, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            if (t.title.isNotBlank() && t.title != t.url) {
-                val s = line.length
-                line.append("  ·  ").append(t.title)
-                line.setSpan(ForegroundColorSpan(island.softFor(t.incognito)), s, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
+        // One UI pill: one short bold label. The page title lives in the tab cards.
+        val line: CharSequence = when {
+            t.isHome -> if (t.incognito) "Incognito" else "Search"
+            else -> (t.host?.removePrefix("www.")?.removePrefix("m.") ?: t.url)
         }
         val e = Prefs.searchEngine
         val logo = EngineIcons.get(this, e) { updateIsland() }
@@ -283,8 +277,13 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
         island.engineOnIdle = t.isHome
         swipe.isEnabled = !t.isHome
         if (t.isHome) island.setSite(if (logo != null) 0xFFFFFFFF.toInt() else e.color, e.letter, logo, line, t.incognito)
-        else island.setSite(t.color, t.letter, t.favicon, line, t.incognito)
+        else island.setSite(t.color, t.letter, t.favicon, line, t.incognito, t.art)
         suggestions.ink = island.ink; suggestions.soft = island.soft
+        if (tabs.size > 1) {
+            val i = tabs.indexOf(t)
+            fun col(x: Tab) = if (x.isHome) Prefs.searchEngine.color else if (x.color != 0) x.color else Palette.forHost(x.host)
+            island.setNeighbours(col(tabs[(i - 1 + tabs.size) % tabs.size]), col(tabs[(i + 1) % tabs.size]))
+        } else island.setNeighbours(null, null)
         island.currentUrl = UrlUtil.display(t.url)
         island.setLoading(t.progress in 1..99)
         updateMediaIsland()
@@ -294,7 +293,7 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
         val m = mediaTab
         if (m == null || tabs.indexOf(m) < 0) { mediaTab = null; island.setMedia(null, "", false, 0, "", null); return }
         val sub = (m.host?.removePrefix("www.") ?: "") + if (m !== current) " · another tab" else ""
-        island.setMedia(mediaTitle.ifBlank { m.displayTitle }, sub, mediaPlaying, m.color, m.letter, m.favicon)
+        island.setMedia(mediaTitle.ifBlank { m.displayTitle }, sub, mediaPlaying, m.color, m.letter, m.favicon, m.art)
     }
 
     private fun navigate(input: String) {
@@ -630,6 +629,7 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
         w.addJavascriptInterface(abBridge, "__emberAb")
         w.addJavascriptInterface(downloads.Bridge(), "__emberDl")
         w.addJavascriptInterface(MediaBridge(t), "__emberMedia")
+        w.addJavascriptInterface(ScrollBridge(t), "__emberScroll")
         w.addJavascriptInterface(HomeBridge(t), "__emberHome")
         if (docStartScripts) {
             WebViewCompat.addDocumentStartJavaScript(w, Adblock.cosmeticScript, setOf("*"))
@@ -687,7 +687,8 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
     private fun readPageInfo(t: Tab, w: WebView) {
         val js = "(function(){var m=document.querySelector('meta[name=\"theme-color\"]');" +
             "var w=((document.body&&document.body.innerText)||'').split(/\\s+/).length;" +
-            "return JSON.stringify({c:m?m.content:'',w:w});})()"
+            "var g=document.querySelector('meta[property=\"og:image\"],meta[name=\"twitter:image\"],meta[property=\"og:image:url\"]');" +
+            "return JSON.stringify({c:m?m.content:'',w:w,g:g?g.content:''});})()"
         w.evaluateJavascript(js) { res ->
             runCatching {
                 val o = JSONObject(JSONTokener(res).nextValue() as String)
@@ -695,7 +696,28 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
                 val c = parseCssColor(o.optString("c"))
                 t.color = if (c != null && Palette.usable(c)) c else Palette.forHost(t.host)
                 if (t === current) updateIsland()
+                val g = o.optString("g")
+                if (!t.incognito && g.startsWith("http") && g != t.artUrl) loadArt(t, g)
             }
+        }
+    }
+
+    /** Fetch the page picture, small: it only fills a 54×30 dp tile. */
+    private fun loadArt(t: Tab, url: String) {
+        t.artUrl = url
+        io.execute {
+            val bmp = runCatching {
+                val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 5000; c.readTimeout = 6000
+                c.setRequestProperty("User-Agent", mobileUA)
+                val bytes = c.inputStream.use { it.readBytes() }
+                val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+                var s = 1; while (o.outWidth / (s * 2) >= 220) s *= 2
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+                    android.graphics.BitmapFactory.Options().apply { inSampleSize = s })
+            }.getOrNull() ?: return@execute
+            runOnUiThread { if (t.artUrl == url) { t.art = bmp; if (t === current) updateIsland() } }
         }
     }
 
@@ -759,6 +781,10 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
         fun tab(id: Long) { if (ok()) runOnUiThread { tabs.firstOrNull { it.id == id }?.let { select(it) } } }
     }
 
+    private class ScrollBridge(val t: Tab) {
+        @JavascriptInterface fun top(b: Boolean) { t.atTop = b }
+    }
+
     private inner class MediaBridge(val t: Tab) {
         @JavascriptInterface
         fun state(playing: Boolean, title: String) {
@@ -786,6 +812,8 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
             val sameHost = Uri.parse(url).host == t.host
             t.url = url; t.pageUrl = url
             t.blocked.set(0)
+            t.atTop = true
+            t.art = null; t.artUrl = null
             if (!sameHost) { t.favicon = favicon; t.color = Palette.forHost(t.host) }
             t.readMinutes = 0
             if (t === mediaTab) { mediaTab = null; updateMediaIsland() }
@@ -1123,3 +1151,15 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
         }
     }
 }
+
+/**
+ * Tells the app whether the page is really at the top. Many sites scroll an inner element, so the
+ * WebView's own scrollY stays 0 and pull-to-refresh fired while scrolling. On every touch we check
+ * whether anything under the finger is scrolled.
+ */
+private const val SCROLL_JS = """(function(){if(window.__orionScroll)return;window.__orionScroll=1;var last=null;
+function send(v){if(v!==last){last=v;try{__emberScroll.top(v)}catch(_){}}}
+function topOf(n){if((window.scrollY||0)>0)return false;while(n&&n.nodeType===1){if(n.scrollTop>0)return false;n=n.parentElement}
+var s=document.scrollingElement;return !(s&&s.scrollTop>0)}
+addEventListener('touchstart',function(e){send(topOf(e.target))},{capture:true,passive:true});
+addEventListener('scroll',function(e){var t=e.target;send(topOf(t&&t.nodeType===1?t:document.scrollingElement))},{capture:true,passive:true});})();"""
