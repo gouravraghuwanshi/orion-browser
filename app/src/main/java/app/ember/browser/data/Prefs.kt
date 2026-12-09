@@ -70,6 +70,23 @@ object Prefs {
     fun widgetOn(id: String) = p.getBoolean("w_$id", false)
     fun setWidget(id: String, on: Boolean) = p.edit().putBoolean("w_$id", on).apply()
 
+    // ---- updates (GitHub releases) ----
+    var updateNotify: Boolean
+        get() = p.getBoolean("updateNotify", true)
+        set(v) = p.edit().putBoolean("updateNotify", v).apply()
+    var lastUpdateCheck: Long
+        get() = p.getLong("lastUpdateCheck", 0)
+        set(v) = p.edit().putLong("lastUpdateCheck", v).apply()
+    var notifiedVersion: String
+        get() = p.getString("notifiedVersion", "") ?: ""
+        set(v) = p.edit().putString("notifiedVersion", v).apply()
+    var skippedVersion: String
+        get() = p.getString("skippedVersion", "") ?: ""
+        set(v) = p.edit().putString("skippedVersion", v).apply()
+    var askedNotifications: Boolean
+        get() = p.getBoolean("askedNotif", false)
+        set(v) = p.edit().putBoolean("askedNotif", v).apply()
+
     /** Start on the home screen when Orion is opened fresh (tabs are still kept). */
     var homeOnStart: Boolean
         get() = p.getBoolean("homeOnStart", true)

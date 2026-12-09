@@ -22,6 +22,8 @@ import app.ember.browser.R
 import app.ember.browser.adblock.Adblock
 import app.ember.browser.data.Db
 import app.ember.browser.data.Prefs
+import app.ember.browser.Updater
+import app.ember.browser.BrowserActivity
 import app.ember.browser.data.SearchEngine
 import app.ember.browser.EmberApp
 import app.ember.browser.ui.ACCENTS
@@ -73,6 +75,16 @@ class SettingsActivity : Activity() {
         toggle("Start on home screen", "Open the home screen when Orion starts fresh", Prefs.homeOnStart) { Prefs.homeOnStart = it }
         toggle("Restore tabs", "Reopen your tabs when Orion starts", Prefs.restoreTabs) { Prefs.restoreTabs = it }
         row("Set as default browser", "Open links from other apps in Orion") { makeDefault() }
+        header("Updates")
+        row("Check for updates", "Orion ${Updater.installedVersion(this)} · new versions come from GitHub") {
+            startActivity(Intent(this, BrowserActivity::class.java).setAction(Updater.ACTION_UPDATE)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            finish()
+        }
+        toggle("Update notifications", "Tell me when a new version is out (checks twice a day)", Prefs.updateNotify) {
+            Prefs.updateNotify = it; Updater.schedule(this)
+        }
+
         row("About", "Orion ${packageManager.getPackageInfo(packageName, 0).versionName} · WebView ${webViewVersion()}") {}
     }
 

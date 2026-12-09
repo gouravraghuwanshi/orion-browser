@@ -711,7 +711,10 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
     fun ask(icon: String, title: String, sub: String, no: String, yes: String, cb: (Boolean) -> Unit) {
         pendingAsk?.invoke(false)
         pendingAsk = cb
-        askIcon.text = icon; askIcon.background = rounded(loaderColor(), dp(19f))
+        val bg = loaderColor()
+        val light = (0.2126 * Color.red(bg) + 0.7152 * Color.green(bg) + 0.0722 * Color.blue(bg)) / 255 > 0.6
+        askIcon.text = icon; askIcon.background = rounded(bg, dp(19f))
+        askIcon.setTextColor(if (light) 0xFF1C1C1E.toInt() else 0xFFFFFFFF.toInt())
         askTitle.text = title; askSub.text = sub
         askNo.text = no; askYes.text = yes
         Haptics.tick(card)
