@@ -52,3 +52,4 @@ Views (no AppCompat/Compose) to keep the APK small (~2.7 MB arm64). minSdk 26, t
 - `rish` = Shizuku shell wrapper ($PREFIX/bin/rish, files in ~/.rish). Shizuku must be running.
 
 - On the phone, gradle needs `-Pandroid.aapt2FromMavenOverride=$HOME/android-sdk/build-tools/35.0.0/aapt2` (build.sh adds it; it's not in gradle.properties so the repo builds elsewhere).
+- Passkeys: WebView's WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER needs `CREDENTIAL_MANAGER_SET_ORIGIN` (declared in the manifest). If it isn't granted, WebView crashes the app on navigator.credentials — so it's only enabled when checkSelfPermission says granted.

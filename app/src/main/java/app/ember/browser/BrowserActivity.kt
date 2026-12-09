@@ -598,6 +598,11 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
 
     // =================================================================== WebView setup
 
+    private val passkeysAllowed by lazy {
+        Build.VERSION.SDK_INT < 34 ||
+            checkSelfPermission("android.permission.CREDENTIAL_MANAGER_SET_ORIGIN") == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
     private fun ensureWebView(t: Tab, loadUrl: Boolean): WebView {
         t.webView?.let { return it }
         val w = WebView(this)
@@ -623,7 +628,9 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
             if (t.incognito && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) cacheMode = WebSettings.LOAD_NO_CACHE
         }
         // Passkeys / security keys (WebAuthn) through Android's Credential Manager, as a browser.
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
+        // Only when Android granted us the origin permission: without it WebView crashes the app
+        // (SecurityException from Credential Manager) the moment a site asks for a passkey.
+        if (passkeysAllowed && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
             WebSettingsCompat.setWebAuthenticationSupport(w.settings, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER)
         }
         w.addJavascriptInterface(abBridge, "__emberAb")
