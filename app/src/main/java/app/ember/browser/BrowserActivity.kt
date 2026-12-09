@@ -67,6 +67,8 @@ import app.ember.browser.ui.IslandHost
 import app.ember.browser.ui.ListActivity
 import app.ember.browser.ui.Palette
 import app.ember.browser.ui.SettingsActivity
+import app.ember.browser.ui.Spring
+import app.ember.browser.ui.spring
 import app.ember.browser.ui.Wallet
 import app.ember.browser.ui.WalletHost
 import org.json.JSONArray
@@ -363,6 +365,8 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
             if (onPage) add("bookmark" to if (Db.isBookmarked(t!!.url)) "★ Bookmarked" else "☆ Bookmark")
             if (onPage) add("share" to "↗ Share")
             if (onPage) add("desktop" to if (t!!.desktop) "📱 Mobile site" else "🖥 Desktop site")
+            if (onPage && (t!!.bottomBar > 0 || Prefs.liftFor(t.host) == false))
+                add("lift" to if (liftPx > 0) "⤓ Keep island down here" else "⤒ Move island above buttons")
             if (onPage) add("reload" to "⟳ Reload")
             if (t?.webView?.canGoForward() == true) add("forward" to "→ Forward")
             add("newtab" to "＋ New tab")
@@ -474,6 +478,12 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
                 it.host?.let { h -> Prefs.setDesktopFor(h, !it.desktop) }
                 applyDesktop(it, !it.desktop); it.webView?.reload()
                 island.flash(if (it.desktop) "🖥 Desktop site" else "📱 Mobile site")
+            }
+            "lift" -> t?.let {
+                val on = liftPx == 0
+                it.host?.let { h -> Prefs.setLiftFor(h, on) }
+                updateLift()
+                island.flash(if (on) "⤒ Island sits above this site's buttons" else "⤓ Island stays down on this site")
             }
             "reload" -> t?.webView?.reload()
             "forward" -> t?.webView?.goForward()
@@ -608,6 +618,7 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
         island.setReading(false)
         if (island.face == Face.FIND) island.rest()
         updateIsland()
+        updateLift()
         if (t.isHome) w.evaluateJavascript("window.orionRefresh&&orionRefresh()", null)
     }
 
@@ -754,10 +765,18 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
                 val c = parseCssColor(o.optString("c"))
                 t.color = if (c != null && Palette.usable(c)) c else Palette.forHost(t.host)
                 if (t === current) updateIsland()
-                val g = o.optString("g")
+                val g = videoThumb(t.url) ?: o.optString("g")
                 if (!t.incognito && g.startsWith("http") && g != t.artUrl) loadArt(t, g)
             }
         }
+    }
+
+    /** YouTube video thumbnail (16:9, fits the wide tile) for watch / shorts / youtu.be links. */
+    private fun videoThumb(url: String): String? {
+        val host = Uri.parse(url).host ?: return null
+        if (!host.endsWith("youtube.com") && host != "youtu.be") return null
+        val id = Regex("(?:[?&]v=|youtu\\.be/|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{11})").find(url)?.groupValues?.get(1) ?: return null
+        return "https://i.ytimg.com/vi/$id/mqdefault.jpg"
     }
 
     /** Fetch the page picture, small: it only fills a 54×30 dp tile. */
@@ -775,7 +794,9 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
                 android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
                     android.graphics.BitmapFactory.Options().apply { inSampleSize = s })
             }.getOrNull() ?: return@execute
-            runOnUiThread { if (t.artUrl == url) { t.art = bmp; if (t === current) updateIsland() } }
+            runOnUiThread {
+                if (t.artUrl == url) { t.art = bmp; if (t === current) updateIsland(); if (t === mediaTab) updateMediaIsland() }
+            }
         }
     }
 
@@ -839,9 +860,38 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
         fun tab(id: Long) { if (ok()) runOnUiThread { tabs.firstOrNull { it.id == id }?.let { select(it) } } }
     }
 
-    private class ScrollBridge(val t: Tab) {
+    private inner class ScrollBridge(val t: Tab) {
         @JavascriptInterface fun top(b: Boolean) { t.atTop = b }
+        /** Height (CSS px) of page buttons fixed along the bottom, 0 if none. */
+        @JavascriptInterface fun bar(h: Int) {
+            runOnUiThread {
+                main.removeCallbacks(barOff)
+                if (h > 0) { t.bottomBar = h; if (t === current) updateLift() }
+                // wait a moment before dropping back, so bars that blink don't make the pill jump
+                else if (t.bottomBar > 0) { barOffTab = t; main.postDelayed(barOff, 1200) }
+            }
+        }
     }
+
+    private var barOffTab: Tab? = null
+    private val barOff = Runnable { barOffTab?.let { it.bottomBar = 0; if (it === current) updateLift() } }
+
+    /**
+     * When a page has its own buttons along the bottom (YouTube's tabs, "Add to cart", cookie
+     * banners), the island springs up to sit just above them, and drops back when they go.
+     */
+    private var liftPx = 0
+    private fun updateLift() {
+        val t = current
+        val on = t != null && !t.isHome && customView == null && (Prefs.liftFor(t.host) ?: true) && t.bottomBar > 0
+        // page px -> screen px; the gap under the pill (12dp) is already in its margin
+        val scale = t?.webView?.scale ?: resources.displayMetrics.density
+        val want = if (on) (t!!.bottomBar * scale).toInt() - dp(4) else 0
+        if (want == liftPx) return
+        liftPx = want
+        island.spring(Spring.TY, -want.toFloat(), Spring.SOFT, 0.8f)
+    }
+
 
     private inner class MediaBridge(val t: Tab) {
         @JavascriptInterface
@@ -851,6 +901,15 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
                 if (playing) { mediaTab = t; mediaTitle = title; mediaPlaying = true }
                 else if (mediaTab === t) { mediaPlaying = false; mediaTitle = title }
                 updateMediaIsland()
+            }
+        }
+
+        /** Artwork from the page's Media Session (music sites, YouTube…), shown in the media pill. */
+        @JavascriptInterface
+        fun art(url: String) {
+            runOnUiThread {
+                if (t.incognito || !url.startsWith("http") || url == t.artUrl || videoThumb(t.url) != null) return@runOnUiThread
+                loadArt(t, url)
             }
         }
     }
@@ -905,8 +964,18 @@ class BrowserActivity : Activity(), IslandHost, WalletHost, Downloads.Ui {
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+            val changed = url != t.url
             t.url = url; t.pageUrl = url
-            if (t === current) updateIsland()
+            // Single-page sites (YouTube…) change videos without a new page load: refresh the tile.
+            if (changed && !t.incognito) {
+                val yt = videoThumb(url)
+                when {
+                    yt != null -> if (yt != t.artUrl) loadArt(t, yt)
+                    t.artUrl?.contains("ytimg.com") == true -> { t.art = null; t.artUrl = null }
+                }
+                if (yt == null) main.postDelayed({ if (t.url == url) t.webView?.let { readPageInfo(t, it) } }, 1500)
+            }
+            if (t === current) { updateIsland(); updateLift() }
         }
 
         override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
@@ -1225,4 +1294,16 @@ function send(v){if(v!==last){last=v;try{__emberScroll.top(v)}catch(_){}}}
 function topOf(n){if((window.scrollY||0)>0)return false;while(n&&n.nodeType===1){if(n.scrollTop>0)return false;n=n.parentElement}
 var s=document.scrollingElement;return !(s&&s.scrollTop>0)}
 addEventListener('touchstart',function(e){send(topOf(e.target))},{capture:true,passive:true});
-addEventListener('scroll',function(e){var t=e.target;send(topOf(t&&t.nodeType===1?t:document.scrollingElement))},{capture:true,passive:true});})();"""
+addEventListener('scroll',function(e){var t=e.target;send(topOf(t&&t.nodeType===1?t:document.scrollingElement))},{capture:true,passive:true});
+var lb=-1,qt=0;
+function fixedAnc(n){while(n&&n.nodeType===1&&n!==document.body&&n!==document.documentElement){var cs=getComputedStyle(n);
+if(cs.position==='fixed'||(cs.position==='sticky'&&cs.bottom!=='auto'))return cs.visibility!=='hidden'&&cs.pointerEvents!=='none'&&+cs.opacity>0.05?n:null;n=n.parentElement}return null}
+function hasBar(){var H=innerHeight,W=innerWidth;if(!H||!W||!document.elementsFromPoint)return 0;
+var xs=[.3,.5,.7],ys=[8,28,48];for(var i=0;i<3;i++)for(var j=0;j<3;j++){var els=document.elementsFromPoint(W*xs[i],H-ys[j]);
+for(var k=0;k<els.length&&k<6;k++){var f=fixedAnc(els[k]);if(!f)continue;var r=f.getBoundingClientRect();
+if(r.bottom>=H-60&&r.height>16&&r.height<H*.45&&r.width>W*.3&&(f.matches('a,button,input,select,textarea,[role=button],[role=tab],[role=link]')||f.querySelector('a,button,input,select,textarea,[role=button],[role=tab],[role=link],[onclick],[tabindex]')))return Math.round(H-Math.max(r.top,0))}}return 0}
+function check(){qt=0;var v=hasBar();if(Math.abs(v-lb)>2){lb=v;try{__emberScroll.bar(v)}catch(_){}}}
+function soon(d){if(!qt)qt=setTimeout(check,d||600)}
+addEventListener('DOMContentLoaded',function(){soon(300);try{new MutationObserver(function(){soon()}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']})}catch(_){}});
+addEventListener('load',function(){soon(200)});addEventListener('resize',function(){soon(300)});addEventListener('scroll',function(){soon(500)},{passive:true,capture:true});
+})();"""

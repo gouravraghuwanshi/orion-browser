@@ -33,6 +33,8 @@ class Tab(
     var artUrl: String? = null
     /** Reported by the page: true when nothing under the finger is scrolled (pull-to-refresh allowed). */
     @Volatile var atTop = true
+    /** The page has its own buttons fixed along the bottom (nav bar, "Buy", cookie banner). */
+    var bottomBar = 0
     /** Small screenshot for the tab cards. */
     var thumb: Bitmap? = null
     /** Estimated reading time of the current page, in minutes. */

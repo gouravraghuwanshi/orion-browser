@@ -170,28 +170,18 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
     private val miniFav = FavView(ctx, 22f, 7f, 10f, widthDp = 38f)
     private val miniText = label(12.5f, Palette.INK, true).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
     /** Reading progress: the mini pill fills with the site's colour from left to right. */
-    private val miniFill = object : View(ctx) {
-        var p = 0f; set(v) { field = v; invalidate() }
-        var color = Palette.ACCENT; set(v) { field = v; invalidate() }
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val rr = RectF()
-        override fun onDraw(c: Canvas) {
-            val h = height.toFloat()
-            if (p <= 0f) return
-            paint.color = color
-            rr.set(0f, 0f, (width * p).coerceAtLeast(h), h)
-            c.drawRoundRect(rr, h / 2, h / 2, paint)
-        }
-    }
+    private val miniFill = FillView(ctx)
     // media
     private val mediaThumb = FavView(ctx, 32f, 10f, 15f, widthDp = 60f)
     private val mediaTitle = label(13.5f, Palette.INK, true)
     private val mediaSub = label(11f, Palette.SOFT, true)
     private val playBtn = roundButton("❚❚", 32f)
     // download
-    private val dlRing = RingView(ctx)
-    private val dlTitle = label(13.5f, Palette.INK, true)
-    private val dlSub = label(11f, Palette.SOFT, true)
+    // download: same filling pill as reading — tile, file name, percentage
+    private val dlFill = FillView(ctx)
+    private val dlTile = FavView(ctx, 30f, 10f, 15f, widthDp = 54f)
+    private val dlTitle = label(13.5f, Palette.SOFT, true)
+    private val dlPct = label(15f, Palette.INK, true)
     // flash
     private val flashText = label(13.5f, Palette.INK, true).apply { gravity = Gravity.CENTER }
     // ask
@@ -310,8 +300,10 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
         addFace(Face.MEDIA, row(3f, 4f, mediaThumb, gap(12f), grow(twoLine(mediaTitle, mediaSub)), gap(8f), playBtn))
 
         // download
-        dlRing.layoutParams = LayoutParams(dpi(30f), dpi(30f))
-        addFace(Face.DOWNLOAD, row(8f, 14f, dlRing, gap(10f), grow(twoLine(dlTitle, dlSub))))
+        addFace(Face.DOWNLOAD, FrameLayout(context).apply {
+            addView(dlFill, FrameLayout.LayoutParams(-1, -1))
+            addView(row(4f, 16f, dlTile, gap(12f), grow(dlTitle), gap(10f), dlPct), FrameLayout.LayoutParams(-1, -1))
+        })
 
         // flash
         addFace(Face.FLASH, FrameLayout(context).apply {
@@ -641,10 +633,12 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
         }
         (bubble.background as GradientDrawable).setColor(if (incog) Palette.SOLID_INCOG else Palette.SOLID)
         // the site's colour, lifted a little so it glows on the black pill
-        miniFill.color = loaderColor().let { c ->
+        val glow = loaderColor().let { c ->
             Color.argb(0xB3, Color.red(c) + (255 - Color.red(c)) / 5, Color.green(c) + (255 - Color.green(c)) / 5, Color.blue(c) + (255 - Color.blue(c)) / 5)
         }
-        dlRing.color = loaderColor(); bubbleRing.color = loaderColor()
+        miniFill.color = glow; dlFill.color = glow
+        dlTile.set(loaderColor(), if (dlDone) "✓" else "⬇", null)
+        bubbleRing.color = loaderColor()
         card.invalidate()
     }
 
@@ -667,7 +661,7 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
     val isReading get() = readingMini
 
     fun setReadProgress(p: Float, minutesLeft: Int) {
-        miniFill.p = p.coerceIn(0f, 1f)
+        miniFill.animateTo(p.coerceIn(0f, 1f))
 
     }
 
@@ -682,12 +676,18 @@ class Island(ctx: Context, private val host: IslandHost) : LinearLayout(ctx) {
         if (was != mediaOn && !face.big && face != Face.FLASH) setFace(restingFace())
     }
 
+    private var dlDone = false
+
     fun setDownload(name: String?, progress: Float, sub: String, done: Boolean) {
         val was = downloadOn
         downloadOn = name != null
         if (name != null) {
-            dlTitle.text = name; dlSub.text = sub
-            dlRing.progress = progress; dlRing.glyph = if (done) "✓" else "⬇"
+            dlTitle.text = name
+            dlPct.text = if (done) "Done" else "${(progress * 100).toInt().coerceIn(0, 100)}%"
+            if (!was) dlFill.p = 0f
+            dlFill.animateTo(if (done) 1f else progress.coerceIn(0f, 1f))
+            dlDone = done
+            dlTile.set(loaderColor(), if (done) "✓" else "⬇", null)
             bubbleRing.progress = progress; bubbleRing.glyph = if (done) "✓" else "⬇"
         }
         if (was != downloadOn && !face.big && face != Face.FLASH) setFace(restingFace())

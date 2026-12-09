@@ -17,12 +17,22 @@
     return t;
   }
 
+  // largest Media Session artwork, for the island's picture tile
+  function sendArt() {
+    try {
+      var md = navigator.mediaSession && navigator.mediaSession.metadata;
+      if (!md || !md.artwork || !md.artwork.length || !bridge.art) return;
+      var best = md.artwork[md.artwork.length - 1];
+      if (best && best.src) bridge.art(new URL(best.src, location.href).href);
+    } catch (_) {}
+  }
+
   function onEvent(e) {
     var m = e.target;
     if (!(m instanceof HTMLMediaElement)) return;
     // Ignore muted autoplay previews (feeds, hover previews).
     if (m.muted && (e.type === 'play' || e.type === 'playing')) return;
-    if (e.type === 'play' || e.type === 'playing') { last = m; bridge.state(true, title()); }
+    if (e.type === 'play' || e.type === 'playing') { last = m; bridge.state(true, title()); setTimeout(sendArt, 800); }
     else if (!anyPlaying()) bridge.state(false, title());
   }
   ['play', 'playing', 'pause', 'ended'].forEach(function (t) { document.addEventListener(t, onEvent, true); });

@@ -232,3 +232,31 @@ class TopCropImageView(ctx: Context) : ImageView(ctx) {
         return changed
     }
 }
+
+
+/** A pill that fills from the left with [color]; [animateTo] glides to the new value. */
+class FillView(ctx: Context) : View(ctx) {
+    var p = 0f; set(v) { field = v; invalidate() }
+    var color = Palette.ACCENT; set(v) { field = v; invalidate() }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rr = RectF()
+    private var anim: android.animation.ValueAnimator? = null
+
+    fun animateTo(target: Float) {
+        if (kotlin.math.abs(target - p) < 0.002f) return
+        anim?.cancel()
+        anim = android.animation.ValueAnimator.ofFloat(p, target).apply {
+            duration = 260; interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { p = it.animatedValue as Float }
+            start()
+        }
+    }
+
+    override fun onDraw(c: Canvas) {
+        val h = height.toFloat()
+        if (p <= 0f) return
+        paint.color = color
+        rr.set(0f, 0f, (width * p).coerceAtLeast(h), h)
+        c.drawRoundRect(rr, h / 2, h / 2, paint)
+    }
+}

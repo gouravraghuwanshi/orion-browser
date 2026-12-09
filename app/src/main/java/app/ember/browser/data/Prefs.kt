@@ -122,6 +122,15 @@ object Prefs {
     fun isDesktopFor(host: String?) = host != null && host in hostSet("desktop")
     fun setDesktopFor(host: String, on: Boolean) = toggleHost("desktop", host, on)
 
+    /** Per-site override for making room above the island: true = always, false = never, null = auto. */
+    fun liftFor(host: String?): Boolean? = when {
+        host == null -> null
+        host in hostSet("lift") -> true
+        host in hostSet("nolift") -> false
+        else -> null
+    }
+    fun setLiftFor(host: String, v: Boolean) { toggleHost("lift", host, v); toggleHost("nolift", host, !v) }
+
     fun searchUrl(query: String): String {
         val enc = java.net.URLEncoder.encode(query, "UTF-8")
         val tpl = if (searchEngine == SearchEngine.CUSTOM && customSearch.contains("%s")) customSearch
